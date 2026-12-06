@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>J.A.R.V.I.S. AI</title>
+  <style>
+    :root {
+      --bg: #050a12;
+      --panel: #0c1624;
+      --accent: #00e5ff;
+      --accent-dim: rgba(0, 229, 255, 0.2);
+      --green: #00e676;
+      --red: #ff4d6d;
+      --text: #e6f7ff;
+      --muted: #7aa3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      background: radial-gradient(circle at top, #0c1f33 0%, var(--bg) 70%);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--accent-dim);
+      background: rgba(5, 10, 18, 0.85);
+      gap: 8px;
+    }
+    header h1 { font-size: 1rem; letter-spacing: 3px; color: var(--accent); }
+    .header-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .btn-small {
+      background: transparent;
+      border: 1px solid var(--accent-dim);
+      color: var(--muted);
+      padding: 6px 9px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+    .btn-small.active {
+      background: rgba(0, 230, 118, 0.16);
+      border-color: var(--green);
+      color: var(--green);
+      font-weight: 600;
+    }
+    .orb-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 0 8px;
+    }
+    .orb {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      background: radial-gradient(circle, rgba(0,229,255,0.45), rgba(0,229,255,0.05) 70%);
+      box-shadow: 0 0 22px var(--accent-dim);
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+    }
+    .orb.listening {
+      animation: pulse 1s infinite alternate;
+      border-color: var(--red);
+      background: radial-gradient(circle, rgba(255,77,109,0.45), rgba(255,77,109,0.06) 70%);
+      box-shadow: 0 0 28px rgba(255, 77, 109, 0.6);
+    }
+    .orb.thinking {
+      animation: pulse 0.55s infinite alternate;
+      border-color: var(--accent);
+      box-shadow: 0 0 32px rgba(0, 229, 255, 0.85);
+    }
+    .orb.speaking {
+      animation: pulse 0.8s infinite alternate;
+      border-color: var(--green);
+      background: radial-gradient(circle, rgba(0,230,118,0.45), rgba(0,230,118,0.06) 70%);
+      box-shadow: 0 0 28px rgba(0, 230, 118, 0.6);
+    }
+    @keyframes pulse {
+      from { transform: scale(0.95); }
+      to { transform: scale(1.09); }
+    }
+    #status { margin-top: 8px; font-size: 0.76rem; color: var(--muted); letter-spacing: 1px; text-align: center; padding: 0 12px; }
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg {
+      max-width: 85%;
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 0.95rem;
+      line-height: 1.4;
+      word-wrap: break-word;
+    }
+    .msg img {
+      display: block;
+      max-width: 100%;
+      max-height: 220px;
+      border-radius: 10px;
+      margin-bottom: 6px;
+    }
+    .user { align-self: flex-end; background: #14324a; border: 1px solid var(--accent-dim); }
+    .jarvis { align-self: flex-start; background: var(--panel); border: 1px solid rgba(255,255,255,0.08); }
+    #previewBar {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      background: #0a1828;
+      border-top: 1px solid var(--accent-dim);
+    }
+    #previewBar img {
+      width: 48px;
+      height: 48px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--accent);
+    }
+    #previewBar span { font-size: 0.82rem; color: var(--muted); flex: 1; }
+    form {
+      display: flex;
+      gap: 8px;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      background: rgba(5, 10, 18, 0.95);
+      border-top: 1px solid var(--accent-dim);
+      align-items: center;
+    }
+    .cam-btn {
+      background: var(--panel);
+      border: 1px solid var(--accent-dim);
+      color: var(--accent);
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      font-size: 1.15rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    input[type="text"], input[type="password"] {
+      flex: 1;
+      background: var(--panel);
+      border: 1px solid var(--accent-dim);
+      border-radius: 20px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-size: 1rem;
+      outline: none;
+    }
+    button[type="submit"] {
+      background: var(--accent);
+      color: #04101a;
+      border: none;
+      border-radius: 20px;
+      padding: 10px 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #keyModal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 10;
+    }
+    .modal-box {
+      background: var(--panel);
+      border: 1px solid var(--accent);
+      border-radius: 14px;
+      padding: 20px;
+      width: 100%;
+      max-width: 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal-box p { font-size: 0.85rem; color: var(--muted); line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>J.A.R.V.I.S.</h1>
+    <div class="header-actions">
+      <button class="btn-small" id="assistBtn">Assist: OFF</button>
+      <button class="btn-small" id="muteBtn">Sound: ON</button>
+      <button class="btn-small" id="keyBtn">API Key</button>
+    </div>
+  </header>
+
+  <div class="orb-wrap">
+    <button class="orb" id="orb" aria-label="Tap to speak"></button>
+    <div id="status">TAP ORB TO SPEAK OR USE CAMERA</div>
+  </div>
+
+  <main id="chat"></main>
+
+  <div id="previewBar">
+    <img id="previewImg" alt="Captured preview" />
+    <span>Photo ready — speak or tap Send</span>
+    <button class="btn-small" id="clearImgBtn" type="button">✕</button>
+  </div>
+
+  <form id="chatForm">
+    <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden />
+    <button class="cam-btn" id="camBtn" type="button" aria-label="Camera search">📷</button>
+    <input id="textInput" type="text" placeholder="Message Jarvis..." autocomplete="off" />
+    <button type="submit">Send</button>
+  </form>
+
+  <div id="keyModal">
+    <div class="modal-box">
+      <h2 style="color:var(--accent); font-size:1rem;">Enter Gemini API Key</h2>
+      <p>Stored only on this device (localStorage). Never uploaded to GitHub. Get a key at aistudio.google.com/apikey.</p>
+      <input id="apiKeyInput" type="password" placeholder="AIza..." />
+      <button class="btn-small" id="saveKeyBtn" style="background:var(--accent); color:#04101a; font-weight:700; padding:10px;">Save Key</button>
+    </div>
+  </div>
+
+  <script>
+    const MODEL = "gemini-4-hydrogen";
+    const SYSTEM_PROMPT = "You are J.A.R.V.I.S., a witty, polite, and highly efficient AI voice assistant. Keep answers concise (1 to 3 sentences) and natural without markdown symbols, because replies are spoken aloud.";
+
+    const chatEl = document.getElementById("chat");
+    const statusEl = document.getElementById("status");
+    const orb = document.getElementById("orb");
+    const textInput = document.getElementById("textInput");
+    const keyModal = document.getElementById("keyModal");
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const muteBtn = document.getElementById("muteBtn");
+    const assistBtn = document.getElementById("assistBtn");
+    const cameraInput = document.getElementById("cameraInput");
+    const camBtn = document.getElementById("camBtn");
+    const previewBar = document.getElementById("previewBar");
+    const previewImg = document.getElementById("previewImg");
+    const clearImgBtn = document.getElementById("clearImgBtn");
+
+    let apiKey = localStorage.getItem("jarvis_gemini_key") || "";
+    let soundOn = true;
+    let assistMode = false;
+    let isListening = false;
+    let isSpeaking = false;
+    let isThinking = false;
+    let silentRetries = 0;
+    let history = [];
+    let pendingImage = null;
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+
+    if (!apiKey) keyModal.style.display = "flex";
+
+    document.getElementById("keyBtn").onclick = () => {
+      apiKeyInput.value = apiKey;
+      keyModal.style.display = "flex";
+    };
+
+    document.getElementById("saveKeyBtn").onclick = () => {
+      const val = apiKeyInput.value.trim();
+      if (!val) return;
+      apiKey = val;
+      localStorage.setItem("jarvis_gemini_key", apiKey);
+      keyModal.style.display = "none";
+      addMessage("API key saved. Systems online, how can I help?", "jarvis");
+    };
+
+    muteBtn.onclick = () => {
+      soundOn = !soundOn;
+      muteBtn.textContent = soundOn ? "Sound: ON" : "Sound: OFF";
+      if (!soundOn) stopSpeaking();
+    };
+
+    function setAssistMode(enabled) {
+      assistMode = enabled;
+      silentRetries = 0;
+      assistBtn.textContent = assistMode ? "Assist: ON" : "Assist: OFF";
+      assistBtn.classList.toggle("active", assistMode);
+
+      if (assistMode) {
+        if (!SpeechRec) {
+          assistMode = false;
+          assistBtn.textContent = "Assist: OFF";
+          assistBtn.classList.remove("active");
+          addMessage("Voice recognition is not supported in this browser.", "jarvis");
+          return;
+        }
+        soundOn = true;
+        muteBtn.textContent = "Sound: ON";
+        speak("Voice assistance mode active. I am listening.", () => {
+          if (assistMode) startListening();
+        });
+      } else {
+        stopListening();
+        stopSpeaking();
+        setOrbState("idle");
+      }
+    }
+
+    assistBtn.onclick = () => setAssistMode(!assistMode);
+
+    function setOrbState(state, customText = "") {
+      orb.className = state === "idle" ? "orb" : `orb ${state}`;
+      if (customText) {
+        statusEl.textContent = customText;
+        return;
+      }
+      if (state === "listening") {
+        statusEl.textContent = assistMode ? "ASSIST MODE — LISTENING..." : "LISTENING...";
+      } else if (state === "thinking") {
+        statusEl.textContent = "THINKING...";
+      } else if (state === "speaking") {
+        statusEl.textContent = "SPEAKING (TAP ORB TO INTERRUPT)";
+      } else {
+        statusEl.textContent = assistMode ? "ASSIST MODE — TAP ORB TO RESUME" : "TAP ORB TO SPEAK OR USE CAMERA";
+      }
+    }
+
+    // Camera capture & resize to lightweight JPEG
+    camBtn.onclick = () => cameraInput.click();
+
+    clearImgBtn.onclick = () => {
+      pendingImage = null;
+      cameraInput.value = "";
+      previewBar.style.display = "none";
+    };
+
+    cameraInput.onchange = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1024;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const scale = maxDim / Math.max(width, height);
+            width = Math.round(width * scale);
+            height = Math.round(height * scale);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+          pendingImage = { dataUrl, base64: dataUrl.split(",")[1] };
+          previewImg.src = dataUrl;
+          previewBar.style.display = "flex";
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    function addMessage(text, role, imgDataUrl = null) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      if (imgDataUrl) {
+        const img = document.createElement("img");
+        img.src = imgDataUrl;
+        div.appendChild(img);
+      }
+      if (text) {
+        const span = document.createElement("span");
+        span.textContent = text;
+        div.appendChild(span);
+      }
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function stopSpeaking() {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      isSpeaking = false;
+      if (!isListening && !isThinking) setOrbState("idle");
+    }
+
+    function speak(text, onDone = null) {
+      if (!soundOn || !("speechSynthesis" in window)) {
+        if (onDone) onDone();
+        return;
+      }
+
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = 1.04;
+      utter.lang = "en-US";
+
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        isSpeaking = false;
+        if (!isListening && !isThinking) setOrbState("idle");
+        if (onDone) onDone();
+      };
+
+      utter.onstart = () => {
+        isSpeaking = true;
+        setOrbState("speaking");
+      };
+      utter.onend = finish;
+      utter.onerror = finish;
+
+      window.speechSynthesis.speak(utter);
+    }
+
+    function handleQuickCommand(text) {
+      const cmd = text.toLowerCase().trim();
+
+      if (cmd === "stop assistant" || cmd === "exit assistant" || cmd === "stop listening") {
+        setAssistMode(false);
+        return "Voice assistance mode turned off.";
+      }
+      if (cmd.includes("what time") || cmd === "time" || cmd.includes("current time")) {
+        const now = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        return `It is currently ${now}.`;
+      }
+      if (cmd.includes("today's date") || cmd.includes("what is the date") || cmd === "date") {
+        const today = new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+        return `Today is ${today}.`;
+      }
+      if (cmd === "clear chat" || cmd === "reset chat") {
+        history = [];
+        chatEl.innerHTML = "";
+        return "Conversation cleared. Ready when you are.";
+      }
+      if (cmd === "open camera" || cmd === "take a photo") {
+        cameraInput.click();
+        return "Opening camera.";
+      }
+      return null;
+    }
+
+    function afterReply() {
+      if (assistMode && !isThinking && !isListening) {
+        setTimeout(() => {
+          if (assistMode && !isThinking && !isSpeaking && !isListening) {
+            startListening();
+          }
+        }, 450);
+      }
+    }
+
+    async function askJarvis(promptText, imageObj = null) {
+      if (!apiKey) {
+        keyModal.style.display = "flex";
+        return;
+      }
+
+      const finalPrompt = promptText || "What is in this image? Identify and explain it concisely.";
+      addMessage(finalPrompt, "user", imageObj?.dataUrl || null);
+
+      if (!imageObj) {
+        const quickReply = handleQuickCommand(finalPrompt);
+        if (quickReply) {
+          addMessage(quickReply, "jarvis");
+          speak(quickReply, afterReply);
+          return;
+        }
+      }
+
+      const parts = [{ text: finalPrompt }];
+      if (imageObj) {
+        parts.push({
+          inline_data: {
+            mime_type: "image/jpeg",
+            data: imageObj.base64
+          }
+        });
+      }
+
+      history.push({ role: "user", parts });
+      isThinking = true;
+      setOrbState("thinking", imageObj ? "ANALYZING IMAGE..." : "THINKING...");
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey
+            },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+              contents: history
+            })
+          }
+        );
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || "API request failed");
+
+        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "I did not catch a response.";
+        history.push({ role: "model", parts: [{ text: reply }] });
+        isThinking = false;
+        addMessage(reply, "jarvis");
+        speak(reply, afterReply);
+      } catch (err) {
+        isThinking = false;
+        setOrbState("idle");
+        addMessage(`Error: ${err.message}`, "jarvis");
+      }
+    }
+
+    document.getElementById("chatForm").onsubmit = (e) => {
+      e.preventDefault();
+      const val = textInput.value.trim();
+      if (!val && !pendingImage) return;
+
+      const imgToSend = pendingImage;
+      textInput.value = "";
+      pendingImage = null;
+      cameraInput.value = "";
+      previewBar.style.display = "none";
+
+      askJarvis(val, imgToSend);
+    };
+
+    function startListening() {
+      if (!recognition || isListening) return;
+      stopSpeaking();
+      try {
+        recognition.start();
+        isListening = true;
+        setOrbState("listening");
+      } catch {
+        isListening = false;
+        setOrbState("idle");
+      }
+    }
+
+    function stopListening() {
+      if (!recognition) return;
+      try { recognition.stop(); } catch {}
+      isListening = false;
+    }
+
+    if (SpeechRec) {
+      recognition = new SpeechRec();
+      recognition.lang = "en-US";
+      recognition.interimResults = false;
+      recognition.continuous = false;
+
+      orb.onclick = () => {
+        if (isSpeaking) {
+          stopSpeaking();
+          startListening();
+          return;
+        }
+        if (isListening) {
+          stopListening();
+          setOrbState("idle");
+          return;
+        }
+        silentRetries = 0;
+        startListening();
+      };
+
+      recognition.onresult = (event) => {
+        silentRetries = 0;
+        isListening = false;
+        const transcript = event.results[0][0].transcript;
+        const imgToSend = pendingImage;
+        pendingImage = null;
+        cameraInput.value = "";
+        previewBar.style.display = "none";
+        askJarvis(transcript, imgToSend);
+      };
+
+      recognition.onerror = (event) => {
+        isListening = false;
+        if (assistMode && event.error === "no-speech" && silentRetries < 3) {
+          silentRetries++;
+          setTimeout(() => {
+            if (assistMode && !isThinking && !isSpeaking) startListening();
+          }, 600);
+          return;
+        }
+        setOrbState("idle", assistMode ? "ASSIST PAUSED — TAP ORB TO RESUME" : "MIC UNAVAILABLE - TYPE OR USE CAMERA");
+      };
+
+      recognition.onend = () => {
+        isListening = false;
+        if (!isThinking && !isSpeaking) setOrbState("idle");
+      };
+    } else {
+      statusEl.textContent = "VOICE UNSUPPORTED - TYPE OR USE CAMERA";
+    }
+
+    addMessage("Jarvis is online. Tap Assist: OFF in the top bar for hands-free voice mode, tap the orb to speak once, or tap 📷 for camera search.", "jarvis");
+  </script>
+</body>
+</html>

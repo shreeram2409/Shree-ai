@@ -825,4 +825,8 @@ Keep spoken replies concise (1 to 3 sentences) with no markdown symbols.`;
       }
 
       throw new Error(lastError);
-    }
+    }        const { data, usedModel } = await callGeminiWithFallback({
+          system_instruction: { parts: [{ text: buildDynamicSystemPrompt() }] },
+          contents: history
+        });
+        if (usedModel !== activeModel) chipPill.textContent = `CORE: ${usedModel.replace("gemini-4-", "").toUpperCase()} (AUTO)`;

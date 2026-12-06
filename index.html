@@ -792,4 +792,37 @@ Keep spoken replies concise (1 to 3 sentences) with no markdown symbols.`;
     addMessage("Neural core online. Try saying 'Turn on my flashlight', 'Navigate to the nearest coffee shop', or 'Remember my name is...'", "jarvis");
   </script>
 </body>
-</html>
+</html>    const FALLBACK_MODELS = ["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon"];
+
+    async function callGeminiWithFallback(payload) {
+      // Try active model first, then fall back to the other cores
+      const modelsToTry = [activeModel, ...FALLBACK_MODELS.filter((m) => m !== activeModel)];
+      let lastError = "All AI cores are currently busy. Please try again in a moment.";
+
+      for (const model of modelsToTry) {
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+              body: JSON.stringify(payload)
+            }
+          );
+
+          const data = await res.json();
+          if (res.ok) return { data, usedModel: model };
+
+          lastError = data.error?.message || `HTTP ${res.status}`;
+          const isOverloaded = res.status === 503 || res.status === 429;
+
+          if (!isOverloaded) throw new Error(lastError);
+
+          // Wait briefly before retrying or switching cores
+          setOrbState("thinking", `CORE BUSY — RETRYING (${model.replace("gemini-4-", "").toUpperCase()})...`);
+          await new Promise((r) => setTimeout(r, 1200 * attempt));
+        }
+      }
+
+      throw new Error(lastError);
+    }

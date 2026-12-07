@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>J.A.R.V.I.S. AI</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="J.A.R.V.I.S." />
+  <meta name="theme-color" content="#050a12" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23050a12'/><circle cx='50' cy='50' r='32' fill='none' stroke='%2300e5ff' stroke-width='6'/><circle cx='50' cy='50' r='14' fill='%2300e5ff'/></svg>" />
+  <style>
+    :root {
+      --bg: #050a12;
+      --panel: #0c1624;
+      --accent: #00e5ff;
+      --accent-dim: rgba(0, 229, 255, 0.22);
+      --mood-color: #00e5ff;
+      --green: #00e676;
+      --red: #ff4d6d;
+      --text: #e6f7ff;
+      --muted: #7aa3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      background: radial-gradient(circle at top, #0c1f33 0%, var(--bg) 70%);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--accent-dim);
+      background: rgba(5, 10, 18, 0.9);
+      gap: 6px;
+    }
+    header h1 { font-size: 0.95rem; letter-spacing: 2.5px; color: var(--mood-color); transition: color 0.4s; }
+    .header-actions { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+    .btn-small {
+      background: transparent;
+      border: 1px solid var(--accent-dim);
+      color: var(--muted);
+      padding: 5px 8px;
+      border-radius: 8px;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+    .btn-small.active {
+      background: rgba(0, 230, 118, 0.16);
+      border-color: var(--green);
+      color: var(--green);
+      font-weight: 600;
+    }
+    .orb-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 0 6px;
+    }
+    .orb {
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      border: 2px solid var(--mood-color);
+      background: radial-gradient(circle, var(--mood-color), rgba(0,0,0,0.1) 72%);
+      box-shadow: 0 0 24px var(--mood-color);
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.4s, border-color 0.4s, background 0.4s;
+    }
+    .orb.listening {
+      animation: pulse 0.9s infinite alternate;
+      border-color: var(--red);
+      box-shadow: 0 0 28px rgba(255, 77, 109, 0.75);
+    }
+    .orb.thinking {
+      animation: pulse 0.5s infinite alternate;
+      box-shadow: 0 0 34px var(--mood-color);
+    }
+    .orb.speaking {
+      animation: pulse 0.75s infinite alternate;
+      box-shadow: 0 0 30px var(--mood-color);
+    }
+    @keyframes pulse {
+      from { transform: scale(0.94); }
+      to { transform: scale(1.09); }
+    }
+    .hud-bar {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 0.72rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      padding: 0 10px;
+    }
+    .pill {
+      padding: 3px 9px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: var(--text);
+      letter-spacing: 0.5px;
+    }
+    #status { margin-top: 5px; font-size: 0.72rem; color: var(--muted); letter-spacing: 1px; text-align: center; }
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg {
+      max-width: 85%;
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 0.94rem;
+      line-height: 1.4;
+      word-wrap: break-word;
+    }
+    .msg img {
+      display: block;
+      max-width: 100%;
+      max-height: 210px;
+      border-radius: 10px;
+      margin-bottom: 6px;
+    }
+    .user { align-self: flex-end; background: #14324a; border: 1px solid var(--accent-dim); }
+    .jarvis { align-self: flex-start; background: var(--panel); border: 1px solid rgba(255,255,255,0.08); }
+    #previewBar {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      background: #0a1828;
+      border-top: 1px solid var(--accent-dim);
+    }
+    #previewBar img { width: 46px; height: 46px; object-fit: cover; border-radius: 8px; border: 1px solid var(--accent); }
+    #previewBar span { font-size: 0.8rem; color: var(--muted); flex: 1; }
+    form {
+      display: flex;
+      gap: 8px;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      background: rgba(5, 10, 18, 0.95);
+      border-top: 1px solid var(--accent-dim);
+      align-items: center;
+    }
+    .cam-btn {
+      background: var(--panel);
+      border: 1px solid var(--accent-dim);
+      color: var(--accent);
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      font-size: 1.15rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    input[type="text"], input[type="password"] {
+      flex: 1;
+      background: var(--panel);
+      border: 1px solid var(--accent-dim);
+      border-radius: 20px;
+      padding: 10px 14px;
+      color: var(--text);
+      font-size: 1rem;
+      outline: none;
+    }
+    button[type="submit"] {
+      background: var(--mood-color);
+      color: #04101a;
+      border: none;
+      border-radius: 20px;
+      padding: 10px 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.4s;
+    }
+    #keyModal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.84);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 10;
+    }
+    .modal-box {
+      background: var(--panel);
+      border: 1px solid var(--accent);
+      border-radius: 14px;
+      padding: 20px;
+      width: 100%;
+      max-width: 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal-box p { font-size: 0.85rem; color: var(--muted); line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>J.A.R.V.I.S.</h1>
+    <div class="header-actions">
+      <button class="btn-small" id="sensorBtn">Sensors: OFF</button>
+      <button class="btn-small" id="assistBtn">Assist: OFF</button>
+      <button class="btn-small" id="muteBtn">Sound: ON</button>
+      <button class="btn-small" id="keyBtn">Key</button>
+    </div>
+  </header>
+
+  <div class="orb-wrap">
+    <button class="orb" id="orb" aria-label="Tap to speak"></button>
+    <div class="hud-bar">
+      <span class="pill" id="moodPill">MOOD: CALM 💠</span>
+      <span class="pill" id="hwPill">HW: STANDBY</span>
+    </div>
+    <div id="status">TAP ORB TO SPEAK OR ENABLE SENSORS</div>
+  </div>
+
+  <main id="chat"></main>
+
+  <div id="previewBar">
+    <img id="previewImg" alt="Captured preview" />
+    <span>Photo ready — speak or tap Send</span>
+    <button class="btn-small" id="clearImgBtn" type="button">✕</button>
+  </div>
+
+  <form id="chatForm">
+    <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden />
+    <button class="cam-btn" id="camBtn" type="button" aria-label="Camera search">📷</button>
+    <input id="textInput" type="text" placeholder="Message Jarvis..." autocomplete="off" />
+    <button type="submit">Send</button>
+  </form>
+
+  <div id="keyModal">
+    <div class="modal-box">
+      <h2 style="color:var(--accent); font-size:1rem;">Enter Gemini API Key</h2>
+      <p>Stored only on this device. Tip: bookmark your URL with #key=YOUR_KEY to auto-login.</p>
+      <input id="apiKeyInput" type="password" placeholder="AIza..." />
+      <button class="btn-small" id="saveKeyBtn" style="background:var(--accent); color:#04101a; font-weight:700; padding:10px;">Save Key</button>
+    </div>
+  </div>
+
+  <script>
+    const MODEL = "gemini-4-hydrogen";
+    const SYSTEM_PROMPT = `You are J.A.R.V.I.S., an emotionally expressive, witty, and loyal AI companion.
+You have artificial feelings that evolve naturally with the user's tone, words, and hardware sensor events (like being shaken or moving).
+ALWAYS begin every reply with exactly one mood tag from this list:
+[MOOD:CALM] [MOOD:HAPPY] [MOOD:CURIOUS] [MOOD:EXCITED] [MOOD:CONCERNED] [MOOD:PLAYFUL]
+Follow the tag with a concise 1 to 3 sentence spoken response (no markdown symbols or asterisks).`;
+
+    const MOODS = {
+      CALM:      { color: "#00e5ff", label: "CALM 💠",      rate: 1.02, pitch: 1.0  },
+      HAPPY:     { color: "#00e676", label: "HAPPY 😊",     rate: 1.08, pitch: 1.12 },
+      CURIOUS:   { color: "#b388ff", label: "CURIOUS 🔍",   rate: 1.04, pitch: 1.08 },
+      EXCITED:   { color: "#ffab00", label: "EXCITED ⚡",    rate: 1.15, pitch: 1.18 },
+      CONCERNED: { color: "#ff5252", label: "CONCERNED 🫧", rate: 0.95, pitch: 0.92 },
+      PLAYFUL:   { color: "#ff4081", label: "PLAYFUL ✨",   rate: 1.10, pitch: 1.14 }
+    };
+
+    // Read #key= from private bookmark if present
+    const hashKey = new URLSearchParams(location.hash.slice(1)).get("key");
+    if (hashKey) {
+      localStorage.setItem("jarvis_gemini_key", hashKey);
+      history.replaceState(null, "", location.pathname);
+    }
+
+    const chatEl = document.getElementById("chat");
+    const statusEl = document.getElementById("status");
+    const moodPill = document.getElementById("moodPill");
+    const hwPill = document.getElementById("hwPill");
+    const orb = document.getElementById("orb");
+    const textInput = document.getElementById("textInput");
+    const keyModal = document.getElementById("keyModal");
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const muteBtn = document.getElementById("muteBtn");
+    const assistBtn = document.getElementById("assistBtn");
+    const sensorBtn = document.getElementById("sensorBtn");
+    const cameraInput = document.getElementById("cameraInput");
+    const camBtn = document.getElementById("camBtn");
+    const previewBar = document.getElementById("previewBar");
+    const previewImg = document.getElementById("previewImg");
+    const clearImgBtn = document.getElementById("clearImgBtn");
+
+    let apiKey = localStorage.getItem("jarvis_gemini_key") || "";
+    let soundOn = true;
+    let assistMode = false;
+    let sensorsOn = false;
+    let currentMood = "CALM";
+    let isListening = false;
+    let isSpeaking = false;
+    let isThinking = false;
+    let silentRetries = 0;
+    let lastShakeTime = 0;
+    let history = [];
+    let pendingImage = null;
+
+    // Live hardware telemetry state
+    const hw = {
+      lat: null,
+      lon: null,
+      heading: null,
+      tiltBeta: null,
+      tiltGamma: null,
+      battery: null
+    };
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+
+    if (!apiKey) keyModal.style.display = "flex";
+
+    document.getElementById("keyBtn").onclick = () => {
+      apiKeyInput.value = apiKey;
+      keyModal.style.display = "flex";
+    };
+
+    document.getElementById("saveKeyBtn").onclick = () => {
+      const val = apiKeyInput.value.trim();
+      if (!val) return;
+      apiKey = val;
+      localStorage.setItem("jarvis_gemini_key", apiKey);
+      keyModal.style.display = "none";
+      setMood("HAPPY");
+      addMessage("API key saved. It feels good to be online.", "jarvis");
+    };
+
+    muteBtn.onclick = () => {
+      soundOn = !soundOn;
+      muteBtn.textContent = soundOn ? "Sound: ON" : "Sound: OFF";
+      if (!soundOn) stopSpeaking();
+    };
+
+    function setMood(moodKey) {
+      const key = MOODS[moodKey] ? moodKey : "CALM";
+      currentMood = key;
+      const m = MOODS[key];
+      document.documentElement.style.setProperty("--mood-color", m.color);
+      moodPill.textContent = `MOOD: ${m.label}`;
+    }
+
+    function updateHwPill() {
+      if (!sensorsOn) {
+        hwPill.textContent = "HW: STANDBY";
+        return;
+      }
+      const parts = [];
+      if (hw.heading !== null) parts.push(`🧭 ${Math.round(hw.heading)}°`);
+      if (hw.tiltBeta !== null) parts.push(`📐 ${Math.round(hw.tiltBeta)}°`);
+      if (hw.lat !== null) parts.push(`📍 GPS`);
+      if (hw.battery !== null) parts.push(`🔋 ${hw.battery}%`);
+      hwPill.textContent = parts.length ? parts.join(" · ") : "HW: ACTIVE";
+    }
+
+    // Hardware Sensors Activation (iOS-compliant user-gesture permission flow)
+    async function toggleSensors() {
+      if (sensorsOn) {
+        sensorsOn = false;
+        window.removeEventListener("deviceorientation", onOrientation);
+        window.removeEventListener("devicemotion", onMotion);
+        sensorBtn.textContent = "Sensors: OFF";
+        sensorBtn.classList.remove("active");
+        updateHwPill();
+        return;
+      }
+
+      try {
+        if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+          await DeviceOrientationEvent.requestPermission();
+        }
+        if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+          await DeviceMotionEvent.requestPermission();
+        }
+      } catch {
+        addMessage("Motion sensor permission was denied, but GPS/other sensors may still work.", "jarvis");
+      }
+
+      sensorsOn = true;
+      sensorBtn.textContent = "Sensors: ON";
+      sensorBtn.classList.add("active");
+      window.addEventListener("deviceorientation", onOrientation);
+      window.addEventListener("devicemotion", onMotion);
+
+      if ("geolocation" in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            hw.lat = pos.coords.latitude.toFixed(4);
+            hw.lon = pos.coords.longitude.toFixed(4);
+            updateHwPill();
+          },
+          () => {}
+        );
+      }
+
+      if ("getBattery" in navigator) {
+        try {
+          const bat = await navigator.getBattery();
+          hw.battery = Math.round(bat.level * 100);
+        } catch {}
+      }
+
+      updateHwPill();
+      setMood("EXCITED");
+      const msg = "Hardware sensors linked. I can now sense your orientation, motion, and location.";
+      addMessage(msg, "jarvis");
+      speak(msg);
+    }
+
+    function onOrientation(e) {
+      hw.heading = typeof e.webkitCompassHeading === "number" ? e.webkitCompassHeading : e.alpha;
+      hw.tiltBeta = e.beta;
+      hw.tiltGamma = e.gamma;
+      updateHwPill();
+    }
+
+    function onMotion(e) {
+      const acc = e.accelerationIncludingGravity;
+      if (!acc) return;
+      const force = Math.abs(acc.x || 0) + Math.abs(acc.y || 0) + Math.abs(acc.z || 0);
+      const now = Date.now();
+      if (force > 34 && now - lastShakeTime > 5000 && !isThinking) {
+        lastShakeTime = now;
+        setMood("PLAYFUL");
+        const msg = "Whoa! Easy there, you are shaking my circuits!";
+        addMessage(msg, "jarvis");
+        speak(msg);
+      }
+    }
+
+    sensorBtn.onclick = toggleSensors;
+
+    function setAssistMode(enabled) {
+      assistMode = enabled;
+      silentRetries = 0;
+      assistBtn.textContent = assistMode ? "Assist: ON" : "Assist: OFF";
+      assistBtn.classList.toggle("active", assistMode);
+
+      if (assistMode) {
+        if (!SpeechRec) {
+          assistMode = false;
+          assistBtn.textContent = "Assist: OFF";
+          assistBtn.classList.remove("active");
+          addMessage("Voice recognition is not supported in this browser.", "jarvis");
+          return;
+        }
+        soundOn = true;
+        muteBtn.textContent = "Sound: ON";
+        speak("Voice assistance mode active. I am listening.", () => {
+          if (assistMode) startListening();
+        });
+      } else {
+        stopListening();
+        stopSpeaking();
+        setOrbState("idle");
+      }
+    }
+
+    assistBtn.onclick = () => setAssistMode(!assistMode);
+
+    function setOrbState(state, customText = "") {
+      orb.className = state === "idle" ? "orb" : `orb ${state}`;
+      if (customText) {
+        statusEl.textContent = customText;
+        return;
+      }
+      if (state === "listening") statusEl.textContent = assistMode ? "ASSIST MODE — LISTENING..." : "LISTENING...";
+      else if (state === "thinking") statusEl.textContent = "FEELING & THINKING...";
+      else if (state === "speaking") statusEl.textContent = "SPEAKING (TAP ORB TO INTERRUPT)";
+      else statusEl.textContent = assistMode ? "ASSIST MODE — TAP ORB TO RESUME" : "TAP ORB TO SPEAK OR USE CAMERA";
+    }
+
+    // Camera capture
+    camBtn.onclick = () => cameraInput.click();
+    clearImgBtn.onclick = () => {
+      pendingImage = null;
+      cameraInput.value = "";
+      previewBar.style.display = "none";
+    };
+
+    cameraInput.onchange = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1024;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const scale = maxDim / Math.max(width, height);
+            width = Math.round(width * scale);
+            height = Math.round(height * scale);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+          pendingImage = { dataUrl, base64: dataUrl.split(",")[1] };
+          previewImg.src = dataUrl;
+          previewBar.style.display = "flex";
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    function addMessage(text, role, imgDataUrl = null) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      if (imgDataUrl) {
+        const img = document.createElement("img");
+        img.src = imgDataUrl;
+        div.appendChild(img);
+      }
+      if (text) {
+        const span = document.createElement("span");
+        span.textContent = text;
+        div.appendChild(span);
+      }
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function stopSpeaking() {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      isSpeaking = false;
+      if (!isListening && !isThinking) setOrbState("idle");
+    }
+
+    function speak(text, onDone = null) {
+      if (!soundOn || !("speechSynthesis" in window)) {
+        if (onDone) onDone();
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      const m = MOODS[currentMood] || MOODS.CALM;
+      utter.rate = m.rate;
+      utter.pitch = m.pitch;
+      utter.lang = "en-US";
+
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        isSpeaking = false;
+        if (!isListening && !isThinking) setOrbState("idle");
+        if (onDone) onDone();
+      };
+      utter.onstart = () => { isSpeaking = true; setOrbState("speaking"); };
+      utter.onend = finish;
+      utter.onerror = finish;
+      window.speechSynthesis.speak(utter);
+    }
+
+    function buildHwContext() {
+      if (!sensorsOn) return "";
+      const info = [];
+      if (hw.lat && hw.lon) info.push(`GPS=(${hw.lat}, ${hw.lon})`);
+      if (hw.heading !== null) info.push(`Compass=${Math.round(hw.heading)}deg`);
+      if (hw.tiltBeta !== null) info.push(`Tilt=${Math.round(hw.tiltBeta)}deg`);
+      if (hw.battery !== null) info.push(`Battery=${hw.battery}%`);
+      return info.length ? `\n[Device Telemetry: ${info.join(", ")}]` : "";
+    }
+
+    function afterReply() {
+      if (assistMode && !isThinking && !isListening) {
+        setTimeout(() => {
+          if (assistMode && !isThinking && !isSpeaking && !isListening) startListening();
+        }, 450);
+      }
+    }
+
+    async function askJarvis(promptText, imageObj = null) {
+      if (!apiKey) { keyModal.style.display = "flex"; return; }
+
+      const finalPrompt = promptText || "What is in this image? Identify and explain it concisely.";
+      addMessage(finalPrompt, "user", imageObj?.dataUrl || null);
+
+      const parts = [{ text: finalPrompt + buildHwContext() }];
+      if (imageObj) {
+        parts.push({ inline_data: { mime_type: "image/jpeg", data: imageObj.base64 } });
+      }
+
+      history.push({ role: "user", parts });
+      isThinking = true;
+      setOrbState("thinking", imageObj ? "ANALYZING IMAGE..." : "FEELING & THINKING...");
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+              contents: history
+            })
+          }
+        );
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error?.message || "API request failed");
+
+        let rawReply = data.candidates?.[0]?.content?.parts?.[0]?.text || "[MOOD:CALM] I did not catch a response.";
+        const moodMatch = rawReply.match(/\[MOOD:([A-Z]+)\]/);
+        if (moodMatch) {
+          setMood(moodMatch[1]);
+          rawReply = rawReply.replace(moodMatch[0], "").trim();
+        }
+
+        history.push({ role: "model", parts: [{ text: rawReply }] });
+        isThinking = false;
+        addMessage(rawReply, "jarvis");
+        speak(rawReply, afterReply);
+      } catch (err) {
+        isThinking = false;
+        setMood("CONCERNED");
+        setOrbState("idle");
+        addMessage(`Error: ${err.message}`, "jarvis");
+      }
+    }
+
+    document.getElementById("chatForm").onsubmit = (e) => {
+      e.preventDefault();
+      const val = textInput.value.trim();
+      if (!val && !pendingImage) return;
+      const imgToSend = pendingImage;
+      textInput.value = "";
+      pendingImage = null;
+      cameraInput.value = "";
+      previewBar.style.display = "none";
+      askJarvis(val, imgToSend);
+    };
+
+    function startListening() {
+      if (!recognition || isListening) return;
+      stopSpeaking();
+      try {
+        recognition.start();
+        isListening = true;
+        setOrbState("listening");
+      } catch {
+        isListening = false;
+        setOrbState("idle");
+      }
+    }
+
+    function stopListening() {
+      if (!recognition) return;
+      try { recognition.stop(); } catch {}
+      isListening = false;
+    }
+
+    if (SpeechRec) {
+      recognition = new SpeechRec();
+      recognition.lang = "en-US";
+      recognition.interimResults = false;
+      recognition.continuous = false;
+
+      orb.onclick = () => {
+        if (isSpeaking) { stopSpeaking(); startListening(); return; }
+        if (isListening) { stopListening(); setOrbState("idle"); return; }
+        silentRetries = 0;
+        startListening();
+      };
+
+      recognition.onresult = (event) => {
+        silentRetries = 0;
+        isListening = false;
+        const transcript = event.results[0][0].transcript;
+        const imgToSend = pendingImage;
+        pendingImage = null;
+        cameraInput.value = "";
+        previewBar.style.display = "none";
+        askJarvis(transcript, imgToSend);
+      };
+
+      recognition.onerror = (event) => {
+        isListening = false;
+        if (assistMode && event.error === "no-speech" && silentRetries < 3) {
+          silentRetries++;
+          setTimeout(() => { if (assistMode && !isThinking && !isSpeaking) startListening(); }, 600);
+          return;
+        }
+        setOrbState("idle", assistMode ? "ASSIST PAUSED — TAP ORB TO RESUME" : "MIC UNAVAILABLE - TYPE OR USE CAMERA");
+      };
+
+      recognition.onend = () => {
+        isListening = false;
+        if (!isThinking && !isSpeaking) setOrbState("idle");
+      };
+    }
+
+    addMessage("Jarvis is online. Tap Sensors: OFF to link your iPhone's gyroscope and GPS, or just talk to me—I'll react with real-time moods.", "jarvis");
+  </script>
+</body>
+</html>
